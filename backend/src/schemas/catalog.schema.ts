@@ -4,6 +4,27 @@ const idParameterSchema = {
   properties: { id: { type: 'string', format: 'uuid' } },
 } as const;
 
+export const catalogQuerySchema = {
+  type: 'object', additionalProperties: false,
+  properties: {
+    q: { type: 'string', maxLength: 120 },
+    genreId: { type: 'string', format: 'uuid' },
+    page: { type: 'integer', minimum: 1, maximum: 100000 },
+    pageSize: { type: 'integer', minimum: 1, maximum: 48 },
+  },
+} as const;
+
+export const libraryQuerySchema = {
+  type: 'object', additionalProperties: false,
+  properties: {
+    q: { type: 'string', maxLength: 120 },
+    genreId: { type: 'string', format: 'uuid' },
+    status: { type: 'string', enum: ['want_to_read', 'reading', 'read'] },
+    page: { type: 'integer', minimum: 1, maximum: 100000 },
+    pageSize: { type: 'integer', minimum: 1, maximum: 48 },
+  },
+} as const;
+
 export const authorParamsSchema = idParameterSchema;
 export const genreParamsSchema = idParameterSchema;
 export const bookParamsSchema = idParameterSchema;
@@ -70,3 +91,48 @@ export const bookResponseSchema = {
   },
 } as const;
 export const booksResponseSchema = { type: 'array', items: bookResponseSchema } as const;
+
+export const paginatedBooksResponseSchema = {
+  type: 'object', additionalProperties: false, required: ['items', 'total', 'page', 'pageSize'],
+  properties: {
+    items: { type: 'array', items: bookResponseSchema },
+    total: { type: 'integer', minimum: 0 },
+    page: { type: 'integer', minimum: 1 },
+    pageSize: { type: 'integer', minimum: 1 },
+  },
+} as const;
+
+export const readingStatusSchema = { type: 'string', enum: ['want_to_read', 'reading', 'read'] } as const;
+export const addReadingEntrySchema = {
+  type: 'object', additionalProperties: false, required: ['bookId'],
+  properties: { bookId: { type: 'string', format: 'uuid' }, status: readingStatusSchema },
+} as const;
+export const updateReadingEntrySchema = {
+  type: 'object', additionalProperties: false, required: ['status'],
+  properties: {
+    status: readingStatusSchema,
+    startedAt: { type: ['string', 'null'], format: 'date' },
+    completedAt: { type: ['string', 'null'], format: 'date' },
+  },
+} as const;
+
+export const readingEntryResponseSchema = {
+  type: 'object', additionalProperties: false,
+  required: ['id', 'status', 'startedAt', 'completedAt', 'book'],
+  properties: {
+    id: { type: 'string', format: 'uuid' },
+    status: readingStatusSchema,
+    startedAt: { type: ['string', 'null'], format: 'date' },
+    completedAt: { type: ['string', 'null'], format: 'date' },
+    book: bookResponseSchema,
+  },
+} as const;
+export const paginatedReadingEntriesResponseSchema = {
+  type: 'object', additionalProperties: false, required: ['items', 'total', 'page', 'pageSize'],
+  properties: {
+    items: { type: 'array', items: readingEntryResponseSchema },
+    total: { type: 'integer', minimum: 0 },
+    page: { type: 'integer', minimum: 1 },
+    pageSize: { type: 'integer', minimum: 1 },
+  },
+} as const;

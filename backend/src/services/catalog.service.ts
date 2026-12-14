@@ -5,7 +5,7 @@ import {
 } from 'slonik';
 import { z } from 'zod';
 import { getPool } from '../db/pool.js';
-import type { Author, AuthorInput, Book, BookInput, Genre, GenreInput } from '../types/catalog.js';
+import type { Author, AuthorInput, Book, BookInput, CatalogQuery, Genre, GenreInput, PageResult } from '../types/catalog.js';
 import { HttpError } from '../types/http-error.js';
 
 const idSchema = z.object({ id: z.string().uuid() });
@@ -21,6 +21,9 @@ const bookRowSchema = z.object({
 });
 const bookAuthorRowSchema = z.object({ book_id: z.string().uuid(), id: z.string().uuid(), name: z.string() });
 const bookGenreRowSchema = z.object({ book_id: z.string().uuid(), id: z.string().uuid(), name: z.string(), slug: z.string() });
+const countSchema = z.object({ total: z.number().int().nonnegative() });
+
+export type BookDatabaseRow = z.infer<typeof bookRowSchema>;
 
 function mapIntegrityError(error: unknown): never {
   if (error instanceof UniqueIntegrityConstraintViolationError) {
@@ -159,7 +162,7 @@ async function assertRelationsExist(input: Pick<BookInput, 'authorIds' | 'genreI
   }
 }
 
-async function attachRelations(bookRows: readonly z.infer<typeof bookRowSchema>[]): Promise<Book[]> {
+export async function attachBookRelations(bookRows: readonly BookDatabaseRow[]): Promise<Book[]> {
   if (bookRows.length === 0) return [];
   const pool = await getPool();
   const bookIds = bookRows.map((book) => book.id);
@@ -188,13 +191,33 @@ async function attachRelations(bookRows: readonly z.infer<typeof bookRowSchema>[
   }));
 }
 
-export async function listBooks(): Promise<Book[]> {
+export async function listBooks(query: CatalogQuery): Promise<PageResult<Book>> {
   const pool = await getPool();
+  const search = query.q?.trim() ? `%${query.q.trim()}%` : null;
+  const genreId = query.genreId ?? null;
+  const offset = (query.page - 1) * query.pageSize;
+  const filters = sql.fragment`
+    (${search}::text IS NULL OR b.title ILIKE ${search} OR EXISTS (
+      SELECT 1 FROM book_authors ba JOIN authors a ON a.id = ba.author_id
+      WHERE ba.book_id = b.id AND a.name ILIKE ${search}
+    ))
+    AND (${genreId}::uuid IS NULL OR EXISTS (
+      SELECT 1 FROM book_genres bg WHERE bg.book_id = b.id AND bg.genre_id = ${genreId}::uuid
+    ))
+  `;
+  const { total } = await pool.one(sql.type(countSchema)`SELECT count(*)::int AS total FROM books b WHERE ${filters}`);
   const books = await pool.any(sql.type(bookRowSchema)`
-    SELECT id, title, description, isbn, publication_year, cover_url
-    FROM books ORDER BY lower(title), id
+    SELECT b.id, b.title, b.description, b.isbn, b.publication_year, b.cover_url
+    FROM books b WHERE ${filters}
+    ORDER BY lower(b.title), b.id
+    LIMIT ${query.pageSize} OFFSET ${offset}
   `);
-  return attachRelations(books);
+  return {
+    items: await attachBookRelations(books),
+    total,
+    page: query.page,
+    pageSize: query.pageSize,
+  };
 }
 
 export async function getBookById(id: string): Promise<Book> {
@@ -203,7 +226,7 @@ export async function getBookById(id: string): Promise<Book> {
     SELECT id, title, description, isbn, publication_year, cover_url FROM books WHERE id = ${id}::uuid
   `);
   if (!book) throw new HttpError(404, 'BOOK_NOT_FOUND', 'Книга не найдена.');
-  const [result] = await attachRelations([book]);
+  const [result] = await attachBookRelations([book]);
   if (!result) throw new HttpError(500, 'INTERNAL_ERROR', 'Не удалось загрузить книгу.');
   return result;
 }

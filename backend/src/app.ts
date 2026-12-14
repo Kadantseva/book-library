@@ -6,6 +6,7 @@ import { closePool } from './db/pool.js';
 import { healthRoutes } from './routes/health.routes.js';
 import { authRoutes } from './routes/auth.routes.js';
 import { catalogRoutes } from './routes/catalog.routes.js';
+import { libraryRoutes } from './routes/library.routes.js';
 import type { ApiErrorResponse } from './types/api.js';
 import { HttpError } from './types/http-error.js';
 
@@ -37,6 +38,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(healthRoutes);
   app.register(authRoutes);
   app.register(catalogRoutes);
+  app.register(libraryRoutes);
   app.addHook('onClose', closePool);
 
   app.setNotFoundHandler((_request, reply) => {

@@ -7,11 +7,12 @@ import {
   bookInputSchema,
   bookParamsSchema,
   bookResponseSchema,
-  booksResponseSchema,
+  catalogQuerySchema,
   genreInputSchema,
   genreParamsSchema,
   genreResponseSchema,
   genresResponseSchema,
+  paginatedBooksResponseSchema,
 } from '../schemas/catalog.schema.js';
 import {
   createAuthor,
@@ -30,7 +31,7 @@ import {
   updateBook,
   updateGenre,
 } from '../services/catalog.service.js';
-import type { Author, AuthorInput, Book, BookInput, Genre, GenreInput } from '../types/catalog.js';
+import type { Author, AuthorInput, Book, BookInput, CatalogQuery, Genre, GenreInput, PageResult } from '../types/catalog.js';
 
 /** Public catalog reads and authenticated catalog writes. */
 export const catalogRoutes: FastifyPluginAsync = async (app) => {
@@ -86,9 +87,14 @@ export const catalogRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(204).send();
   });
 
-  app.get<{ Reply: Book[] }>('/api/books', {
-    schema: { response: { 200: booksResponseSchema } },
-  }, listBooks);
+  app.get<{ Querystring: Partial<CatalogQuery>; Reply: PageResult<Book> }>('/api/books', {
+    schema: { querystring: catalogQuerySchema, response: { 200: paginatedBooksResponseSchema } },
+  }, async (request) => listBooks({
+    q: request.query.q,
+    genreId: request.query.genreId,
+    page: request.query.page ?? 1,
+    pageSize: request.query.pageSize ?? 12,
+  }));
 
   app.get<{ Params: { id: string }; Reply: Book }>('/api/books/:id', {
     schema: { params: bookParamsSchema, response: { 200: bookResponseSchema } },
