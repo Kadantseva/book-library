@@ -1,11 +1,22 @@
 import { buildApp } from './app.js';
+import { readConfig } from './config/env.js';
 
+const config = readConfig();
 const app = buildApp();
-const port = Number(process.env.PORT ?? 3000);
 
 try {
-  await app.listen({ port, host: '127.0.0.1' });
+  await app.listen({ port: config.port, host: config.host });
 } catch (error) {
   app.log.error(error);
+  await app.close();
   process.exitCode = 1;
+}
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    void app.close().catch((error: unknown) => {
+      app.log.error(error, 'Failed to close API server cleanly');
+      process.exitCode = 1;
+    });
+  });
 }
