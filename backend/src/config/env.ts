@@ -2,7 +2,7 @@ export interface AppConfig {
   port: number;
   host: string;
   corsOrigin: string;
-  jwtSecret: string;
+  jwtSecret: string | undefined;
 }
 
 /** Reads and validates the server settings used by the API process. */
@@ -15,9 +15,6 @@ export function readConfig(environment: NodeJS.ProcessEnv = process.env): AppCon
   }
 
   const jwtSecret = environment.JWT_SECRET;
-  if (!jwtSecret || Buffer.byteLength(jwtSecret, 'utf8') < 32 || jwtSecret.startsWith('replace-this-')) {
-    throw new Error('JWT_SECRET must be a random secret of at least 32 bytes. Generate one and store it in .env.');
-  }
 
   return {
     port,

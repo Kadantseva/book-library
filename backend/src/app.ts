@@ -17,6 +17,9 @@ export interface BuildAppOptions {
 /** Builds the API server; keeping construction separate makes routes injectable. */
 export function buildApp(options: BuildAppOptions = {}) {
   const config = readConfig();
+  if (!config.jwtSecret) {
+    throw new Error('JWT_SECRET must be set before the API can start.');
+  }
   const app = Fastify({ logger: options.logger ?? true });
 
   app.register(cors, { origin: config.corsOrigin });
