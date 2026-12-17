@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
 import { useGetHealthQuery, api } from './services/api';
 import { authLoggedOut } from './features/auth/authSlice';
@@ -6,6 +7,8 @@ import { AuthPage } from './pages/AuthPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { CatalogPage } from './pages/CatalogPage';
 import { LibraryPage } from './pages/LibraryPage';
+import { StatsPage } from './pages/StatsPage';
+const ReaderPage = lazy(() => import('./pages/ReaderPage').then((module) => ({ default: module.ReaderPage })));
 
 const eyebrow = 'flex items-center gap-2.5 text-[10px] font-bold tracking-[1.55px] text-[#77836d]';
 const pageTitle = 'mb-5 mt-7 max-w-[650px] font-display text-[clamp(54px,7vw,88px)] font-medium leading-[1.04] tracking-[-3px]';
@@ -58,6 +61,7 @@ function AppHeader() {
     <nav className="flex items-center gap-6 max-[720px]:gap-3" aria-label="Главная навигация">
       <NavLink className={navLink} to="/catalog">Каталог</NavLink>
       {token && <NavLink className={navLink} to="/library">Моя библиотека</NavLink>}
+      {token && <NavLink className={navLink} to="/stats">Статистика</NavLink>}
       {token ? <><NavLink className={navLink} to="/profile">Профиль</NavLink><button className="text-[13px] text-[#696d65] hover:text-[#35472f]" onClick={signOut} type="button">Выйти</button></> : <Link className="rounded-md border border-[#dfe1d9] px-4 py-[11px] text-[13px] text-[#30372d] no-underline" to="/login">Войти</Link>}
     </nav>
   </header>;
@@ -74,6 +78,8 @@ export function App() {
         <Route path="/catalog" element={<CatalogPage />} />
         <Route element={<RequireAuth />}>
           <Route path="/library" element={<LibraryPage />} />
+          <Route path="/stats" element={<StatsPage />} />
+          <Route path="/reader/:entryId" element={<Suspense fallback={<main className="min-h-[640px] py-20 text-sm text-[#777b72]" role="status">Загружаем PDF-читалку…</main>}><ReaderPage /></Suspense>} />
           <Route path="/profile" element={<ProfilePage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />

@@ -3,6 +3,7 @@ import {
   addReadingEntrySchema,
   libraryQuerySchema,
   paginatedReadingEntriesResponseSchema,
+  readingStatsResponseSchema,
   readingEntryResponseSchema,
   updateReadingEntrySchema,
 } from '../schemas/catalog.schema.js';
@@ -13,11 +14,13 @@ import {
   removeLibraryEntry,
   updateLibraryEntry,
 } from '../services/library.service.js';
+import { getReadingStats } from '../services/stats.service.js';
 import type {
   AddReadingEntryInput,
   LibraryQuery,
   PageResult,
   ReadingEntry,
+  ReadingStats,
   UpdateReadingEntryInput,
 } from '../types/catalog.js';
 
@@ -31,6 +34,11 @@ function parsePage(value: number | undefined, defaultValue: number): number {
 }
 
 export const libraryRoutes: FastifyPluginAsync = async (app) => {
+  app.get<{ Reply: ReadingStats }>('/api/library/stats', {
+    preHandler: app.authenticate,
+    schema: { response: { 200: readingStatsResponseSchema } },
+  }, async (request) => getReadingStats(request.user.sub));
+
   app.get<{ Querystring: Partial<LibraryQuery>; Reply: PageResult<ReadingEntry> }>('/api/library', {
     preHandler: app.authenticate,
     schema: { querystring: libraryQuerySchema, response: { 200: paginatedReadingEntriesResponseSchema } },

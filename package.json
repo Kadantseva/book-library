@@ -9,10 +9,12 @@
     "dev:backend": "dotenv -e .env -- npm --workspace backend run dev",
     "db:migrate": "dotenv -e .env -- npm --workspace backend run migrate",
     "db:rollback": "dotenv -e .env -- npm --workspace backend run migrate:down",
+    "db:seed": "dotenv -e .env -- npm --workspace backend run seed",
     "compose:up": "docker compose up --build",
     "compose:down": "docker compose down",
     "start:backend": "dotenv -e .env -- npm --workspace backend run start",
     "build": "npm run build --workspace backend && npm run build --workspace frontend",
+    "test": "npm run test --workspace backend",
     "typecheck": "npm run typecheck --workspace backend && npm run typecheck --workspace frontend"
   },
   "devDependencies": {

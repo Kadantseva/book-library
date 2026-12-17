@@ -18,6 +18,7 @@ const bookRowSchema = z.object({
   isbn: z.string().nullable(),
   publication_year: z.number().int().nullable(),
   cover_url: z.string().nullable(),
+  pdf_url: z.string().nullable(),
 });
 const bookAuthorRowSchema = z.object({ book_id: z.string().uuid(), id: z.string().uuid(), name: z.string() });
 const bookGenreRowSchema = z.object({ book_id: z.string().uuid(), id: z.string().uuid(), name: z.string(), slug: z.string() });
@@ -186,6 +187,7 @@ export async function attachBookRelations(bookRows: readonly BookDatabaseRow[]):
     isbn: book.isbn,
     publicationYear: book.publication_year,
     coverUrl: book.cover_url,
+    pdfUrl: book.pdf_url,
     authors: authors.filter((author) => author.book_id === book.id).map(({ id, name }) => ({ id, name })),
     genres: genres.filter((genre) => genre.book_id === book.id).map(({ book_id: _bookId, ...genre }) => genre),
   }));
@@ -207,7 +209,7 @@ export async function listBooks(query: CatalogQuery): Promise<PageResult<Book>> 
   `;
   const { total } = await pool.one(sql.type(countSchema)`SELECT count(*)::int AS total FROM books b WHERE ${filters}`);
   const books = await pool.any(sql.type(bookRowSchema)`
-    SELECT b.id, b.title, b.description, b.isbn, b.publication_year, b.cover_url
+    SELECT b.id, b.title, b.description, b.isbn, b.publication_year, b.cover_url, b.pdf_url
     FROM books b WHERE ${filters}
     ORDER BY lower(b.title), b.id
     LIMIT ${query.pageSize} OFFSET ${offset}
@@ -223,12 +225,42 @@ export async function listBooks(query: CatalogQuery): Promise<PageResult<Book>> 
 export async function getBookById(id: string): Promise<Book> {
   const pool = await getPool();
   const book = await pool.maybeOne(sql.type(bookRowSchema)`
-    SELECT id, title, description, isbn, publication_year, cover_url FROM books WHERE id = ${id}::uuid
+    SELECT id, title, description, isbn, publication_year, cover_url, pdf_url FROM books WHERE id = ${id}::uuid
   `);
   if (!book) throw new HttpError(404, 'BOOK_NOT_FOUND', 'Книга не найдена.');
   const [result] = await attachBookRelations([book]);
   if (!result) throw new HttpError(500, 'INTERNAL_ERROR', 'Не удалось загрузить книгу.');
   return result;
+}
+
+export async function setBookCover(id: string, coverUrl: string): Promise<{ book: Book; previousCoverUrl: string | null }> {
+  const pool = await getPool();
+  const update = await pool.transaction(async (transaction) => {
+    const current = await transaction.maybeOne(sql.type(z.object({ cover_url: z.string().nullable() }))`
+      SELECT cover_url FROM books WHERE id = ${id}::uuid FOR UPDATE
+    `);
+    if (!current) throw new HttpError(404, 'BOOK_NOT_FOUND', 'Книга не найдена.');
+    await transaction.query(sql.type(idSchema)`
+      UPDATE books SET cover_url = ${coverUrl}, updated_at = now() WHERE id = ${id}::uuid RETURNING id
+    `);
+    return current.cover_url;
+  });
+  return { book: await getBookById(id), previousCoverUrl: update };
+}
+
+export async function setBookPdf(id: string, pdfUrl: string): Promise<{ book: Book; previousPdfUrl: string | null }> {
+  const pool = await getPool();
+  const previousPdfUrl = await pool.transaction(async (transaction) => {
+    const current = await transaction.maybeOne(sql.type(z.object({ pdf_url: z.string().nullable() }))`
+      SELECT pdf_url FROM books WHERE id = ${id}::uuid FOR UPDATE
+    `);
+    if (!current) throw new HttpError(404, 'BOOK_NOT_FOUND', 'Книга не найдена.');
+    await transaction.query(sql.type(idSchema)`
+      UPDATE books SET pdf_url = ${pdfUrl}, updated_at = now() WHERE id = ${id}::uuid RETURNING id
+    `);
+    return current.pdf_url;
+  });
+  return { book: await getBookById(id), previousPdfUrl };
 }
 
 export async function createBook(input: BookInput): Promise<Book> {
@@ -241,7 +273,7 @@ export async function createBook(input: BookInput): Promise<Book> {
         ${input.title.trim()}, ${input.description?.trim() || null}, ${input.isbn?.trim() || null},
         ${input.publicationYear ?? null}, ${input.coverUrl?.trim() || null}
       )
-      RETURNING id, title, description, isbn, publication_year, cover_url
+      RETURNING id, title, description, isbn, publication_year, cover_url, pdf_url
     `);
     for (const authorId of input.authorIds) {
       await transaction.query(sql.type(idSchema)`INSERT INTO book_authors (book_id, author_id) VALUES (${created.id}::uuid, ${authorId}::uuid) RETURNING book_id AS id`);

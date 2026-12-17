@@ -14,6 +14,7 @@ export interface BookInput {
   isbn?: string | null;
   publicationYear?: number | null;
   coverUrl?: string | null;
+  pdfUrl?: string | null;
   authorIds: string[];
   genreIds: string[];
 }
@@ -37,6 +38,7 @@ export interface Book {
   isbn: string | null;
   publicationYear: number | null;
   coverUrl: string | null;
+  pdfUrl: string | null;
   authors: Array<Pick<Author, 'id' | 'name'>>;
   genres: Genre[];
 }
@@ -59,6 +61,7 @@ export type ReadingStatus = 'want_to_read' | 'reading' | 'read';
 
 export interface LibraryQuery extends CatalogQuery {
   status?: ReadingStatus;
+  rating?: number;
 }
 
 export interface AddReadingEntryInput {
@@ -70,6 +73,9 @@ export interface UpdateReadingEntryInput {
   status: ReadingStatus;
   startedAt?: string | null;
   completedAt?: string | null;
+  rating?: number | null;
+  review?: string | null;
+  currentPage?: number;
 }
 
 export interface ReadingEntry {
@@ -77,5 +83,20 @@ export interface ReadingEntry {
   status: ReadingStatus;
   startedAt: string | null;
   completedAt: string | null;
+  rating: number | null;
+  review: string | null;
+  currentPage: number;
   book: Book;
+}
+
+export interface ReadingStats {
+  summary: {
+    totalEntries: number;
+    wantToRead: number;
+    reading: number;
+    read: number;
+    averageRating: number;
+  };
+  completedByYear: Array<{ year: number; count: number }>;
+  ratings: Array<{ rating: number; count: number }>;
 }

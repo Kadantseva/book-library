@@ -1,8 +1,11 @@
+import { resolve } from 'node:path';
+
 export interface AppConfig {
   port: number;
   host: string;
   corsOrigin: string;
   jwtSecret: string | undefined;
+  uploadDir: string;
 }
 
 /** Reads and validates the server settings used by the API process. */
@@ -21,5 +24,6 @@ export function readConfig(environment: NodeJS.ProcessEnv = process.env): AppCon
     host: environment.HOST ?? '127.0.0.1',
     corsOrigin: environment.CORS_ORIGIN ?? 'http://127.0.0.1:5173',
     jwtSecret,
+    uploadDir: resolve(environment.UPLOAD_DIR ?? 'uploads'),
   };
 }

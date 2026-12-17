@@ -1,12 +1,17 @@
 import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
+import multipart from '@fastify/multipart';
+import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyServerOptions } from 'fastify';
+import { mkdirSync } from 'node:fs';
 import { readConfig } from './config/env.js';
 import { closePool } from './db/pool.js';
 import { healthRoutes } from './routes/health.routes.js';
 import { authRoutes } from './routes/auth.routes.js';
 import { catalogRoutes } from './routes/catalog.routes.js';
 import { libraryRoutes } from './routes/library.routes.js';
+import { coverRoutes } from './routes/cover.routes.js';
+import { pdfRoutes } from './routes/pdf.routes.js';
 import type { ApiErrorResponse } from './types/api.js';
 import { HttpError } from './types/http-error.js';
 
@@ -20,9 +25,18 @@ export function buildApp(options: BuildAppOptions = {}) {
   if (!config.jwtSecret) {
     throw new Error('JWT_SECRET must be set before the API can start.');
   }
+  mkdirSync(config.uploadDir, { recursive: true });
   const app = Fastify({ logger: options.logger ?? true });
 
   app.register(cors, { origin: config.corsOrigin });
+  app.register(multipart, {
+    limits: { fileSize: 50 * 1024 * 1024, files: 1, fields: 0, parts: 1 },
+  });
+  app.register(fastifyStatic, {
+    root: config.uploadDir,
+    prefix: '/uploads/',
+    decorateReply: false,
+  });
   app.register(jwt, {
     secret: config.jwtSecret,
     sign: { algorithm: 'HS256', expiresIn: '1h', iss: 'book-library-api', aud: 'book-library-client' },
@@ -41,6 +55,8 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(healthRoutes);
   app.register(authRoutes);
   app.register(catalogRoutes);
+  app.register(coverRoutes);
+  app.register(pdfRoutes);
   app.register(libraryRoutes);
   app.addHook('onClose', closePool);
 

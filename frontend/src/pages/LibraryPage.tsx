@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Pagination } from '../components/Pagination';
+import { ReviewEditor } from '../components/ReviewEditor';
 import {
   useGetGenresQuery,
   useGetLibraryQuery,
@@ -22,6 +23,7 @@ export function LibraryPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<ReadingStatus | ''>('');
   const [genreId, setGenreId] = useState('');
+  const [rating, setRating] = useState('');
   const [page, setPage] = useState(1);
   const [notice, setNotice] = useState('');
   const { data: genres = [] } = useGetGenresQuery();
@@ -29,6 +31,7 @@ export function LibraryPage() {
     q: search || undefined,
     status: status || undefined,
     genreId: genreId || undefined,
+    rating: rating ? Number(rating) : undefined,
     page,
     pageSize,
   });
@@ -68,7 +71,7 @@ export function LibraryPage() {
       <Link className="text-sm font-semibold text-[#536849] no-underline hover:underline" to="/catalog">Добавить книгу →</Link>
     </div>
 
-    <form className="mt-8 grid gap-3 rounded-xl border border-[#e8e9e3] bg-white/70 p-4 sm:grid-cols-[1fr_190px_190px_auto]" onSubmit={submitSearch}>
+    <form className="mt-8 grid gap-3 rounded-xl border border-[#e8e9e3] bg-white/70 p-4 sm:grid-cols-[1fr_160px_160px_140px_auto]" onSubmit={submitSearch}>
       <label className="sr-only" htmlFor="library-search">Поиск по названию или автору</label>
       <input className="min-w-0 rounded-lg border border-[#dfe2d9] bg-[#fbfbf9] px-4 py-3 text-sm outline-none focus:border-[#839474] focus:ring-2 focus:ring-[#839474]/15" id="library-search" maxLength={120} onChange={(event) => setSearchInput(event.target.value)} placeholder="Название книги или автор" value={searchInput} />
       <label className="sr-only" htmlFor="library-status">Фильтр по статусу</label>
@@ -80,6 +83,11 @@ export function LibraryPage() {
       <select className="rounded-lg border border-[#dfe2d9] bg-[#fbfbf9] px-3 py-3 text-sm text-[#50564c] outline-none focus:border-[#839474]" id="library-genre" onChange={(event) => { setGenreId(event.target.value); setPage(1); }} value={genreId}>
         <option value="">Все жанры</option>
         {genres.map((genre) => <option key={genre.id} value={genre.id}>{genre.name}</option>)}
+      </select>
+      <label className="sr-only" htmlFor="library-rating">Минимальная оценка</label>
+      <select className="rounded-lg border border-[#dfe2d9] bg-[#fbfbf9] px-3 py-3 text-sm text-[#50564c] outline-none focus:border-[#839474]" id="library-rating" onChange={(event) => { setRating(event.target.value); setPage(1); }} value={rating}>
+        <option value="">Любая оценка</option>
+        {[5, 4, 3, 2, 1].map((value) => <option key={value} value={value}>От {value} ★</option>)}
       </select>
       <button className="rounded-lg bg-[#455a3d] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#35472f]" type="submit">Найти</button>
     </form>
@@ -104,6 +112,9 @@ export function LibraryPage() {
               </select>
             </label>
             {(entry.startedAt || entry.completedAt) && <p className="mt-2 text-[10px] text-[#92958d]">{entry.startedAt && `Начало: ${entry.startedAt}`}{entry.startedAt && entry.completedAt && ' · '}{entry.completedAt && `Завершено: ${entry.completedAt}`}</p>}
+            {entry.book.pdfUrl && <div className="mt-3 flex flex-wrap gap-3 text-xs font-semibold"><Link className="text-[#536849] no-underline hover:underline" to={`/reader/${entry.id}`}>Читать PDF · стр. {entry.currentPage}</Link><a className="text-[#777b72] no-underline hover:underline" download href={entry.book.pdfUrl}>Скачать PDF ↓</a></div>}
+            {!entry.book.pdfUrl && <p className="mt-3 text-[10px] text-[#92958d]">PDF пока не загружен</p>}
+            <ReviewEditor entry={entry} />
             <button className="mt-auto self-start pt-3 text-[11px] font-semibold text-[#9a6659] hover:underline disabled:opacity-50" disabled={removeState.isLoading || updateState.isLoading} onClick={() => void removeBook(entry.id)} type="button">Убрать из библиотеки</button>
           </div>
         </article>)}

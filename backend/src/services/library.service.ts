@@ -23,12 +23,16 @@ const readingEntryRowSchema = z.object({
   status: readingStatusSchema,
   started_at: z.string().nullable(),
   completed_at: z.string().nullable(),
+  rating: z.number().int().min(1).max(5).nullable(),
+  review: z.string().nullable(),
+  current_page: z.number().int().min(1),
   book_id: z.string().uuid(),
   title: z.string(),
   description: z.string().nullable(),
   isbn: z.string().nullable(),
   publication_year: z.number().int().nullable(),
   cover_url: z.string().nullable(),
+  pdf_url: z.string().nullable(),
 });
 const countSchema = z.object({ total: z.number().int().nonnegative() });
 const idSchema = z.object({ id: z.string().uuid() });
@@ -54,6 +58,7 @@ function toBookRow(entry: z.infer<typeof readingEntryRowSchema>): BookDatabaseRo
     isbn: entry.isbn,
     publication_year: entry.publication_year,
     cover_url: entry.cover_url,
+    pdf_url: entry.pdf_url,
   };
 }
 
@@ -68,6 +73,9 @@ async function attachBooks(entries: readonly z.infer<typeof readingEntryRowSchem
       status: entry.status,
       startedAt: entry.started_at,
       completedAt: entry.completed_at,
+      rating: entry.rating,
+      review: entry.review,
+      currentPage: entry.current_page,
       book,
     };
   });
@@ -77,8 +85,9 @@ const libraryEntrySelect = sql.fragment`
   SELECT e.id, e.status,
     to_char(e.started_at, 'YYYY-MM-DD') AS started_at,
     to_char(e.completed_at, 'YYYY-MM-DD') AS completed_at,
+    e.rating, e.review, e.current_page,
     b.id AS book_id, b.title, b.description, b.isbn,
-    b.publication_year, b.cover_url
+    b.publication_year, b.cover_url, b.pdf_url
   FROM reading_entries e JOIN books b ON b.id = e.book_id
 `;
 
@@ -87,10 +96,12 @@ export async function listLibraryEntries(userId: string, query: LibraryQuery): P
   const search = query.q?.trim() ? `%${query.q.trim()}%` : null;
   const genreId = query.genreId ?? null;
   const status = query.status ?? null;
+  const rating = query.rating ?? null;
   const offset = (query.page - 1) * query.pageSize;
   const filters = sql.fragment`
     e.user_id = ${userId}::uuid
     AND (${status}::text IS NULL OR e.status = ${status})
+    AND (${rating}::smallint IS NULL OR e.rating >= ${rating})
     AND (${search}::text IS NULL OR b.title ILIKE ${search} OR EXISTS (
       SELECT 1 FROM book_authors ba JOIN authors a ON a.id = ba.author_id
       WHERE ba.book_id = b.id AND a.name ILIKE ${search}
@@ -159,6 +170,10 @@ export async function updateLibraryEntry(
   input: UpdateReadingEntryInput,
 ): Promise<ReadingEntry> {
   const pool = await getPool();
+  const shouldUpdateRating = input.rating !== undefined;
+  const rating = input.rating ?? null;
+  const shouldUpdateReview = input.review !== undefined;
+  const review = input.review?.trim() || null;
   try {
     const updated = await pool.maybeOne(sql.type(idSchema)`
       UPDATE reading_entries
@@ -173,6 +188,9 @@ export async function updateLibraryEntry(
           WHEN ${input.completedAt ?? null}::date IS NOT NULL THEN ${input.completedAt ?? null}::date
           ELSE COALESCE(completed_at, CURRENT_DATE)
         END,
+        rating = CASE WHEN ${shouldUpdateRating} THEN ${rating}::smallint ELSE rating END,
+        review = CASE WHEN ${shouldUpdateReview} THEN ${review}::text ELSE review END,
+        current_page = CASE WHEN ${input.currentPage ?? null}::integer IS NOT NULL THEN ${input.currentPage ?? null}::integer ELSE current_page END,
         updated_at = now()
       WHERE id = ${entryId}::uuid AND user_id = ${userId}::uuid
       RETURNING id

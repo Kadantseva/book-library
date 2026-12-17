@@ -35,6 +35,12 @@ export interface Genre {
   slug: string;
 }
 
+export interface Author {
+  id: string;
+  name: string;
+  biography: string | null;
+}
+
 export interface Book {
   id: string;
   title: string;
@@ -42,6 +48,7 @@ export interface Book {
   isbn: string | null;
   publicationYear: number | null;
   coverUrl: string | null;
+  pdfUrl: string | null;
   authors: Array<{ id: string; name: string }>;
   genres: Genre[];
 }
@@ -64,6 +71,7 @@ export interface BookQuery {
 
 export interface LibraryQuery extends BookQuery {
   status?: ReadingStatus;
+  rating?: number;
 }
 
 export interface ReadingEntry {
@@ -71,7 +79,22 @@ export interface ReadingEntry {
   status: ReadingStatus;
   startedAt: string | null;
   completedAt: string | null;
+  rating: number | null;
+  review: string | null;
+  currentPage: number;
   book: Book;
+}
+
+export interface ReadingStats {
+  summary: {
+    totalEntries: number;
+    wantToRead: number;
+    reading: number;
+    read: number;
+    averageRating: number;
+  };
+  completedByYear: Array<{ year: number; count: number }>;
+  ratings: Array<{ rating: number; count: number }>;
 }
 
 type StateWithAuth = { auth: { token: string | null } };
@@ -92,7 +115,7 @@ export const api = createApi({
     if (result.error?.status === 401) apiContext.dispatch(authLoggedOut());
     return result;
   },
-  tagTypes: ['Me', 'Books', 'Genres', 'Library'],
+  tagTypes: ['Me', 'Books', 'Genres', 'Authors', 'Library'],
   endpoints: (builder) => ({
     getHealth: builder.query<HealthResponse, void>({ query: () => '/health' }),
     register: builder.mutation<AuthResponse, RegisterInput>({
@@ -113,21 +136,75 @@ export const api = createApi({
       query: () => '/genres',
       providesTags: ['Genres'],
     }),
+    getAuthors: builder.query<Author[], void>({
+      query: () => '/authors',
+      providesTags: ['Authors'],
+    }),
+    createAuthor: builder.mutation<Author, { name: string }>({
+      query: (body) => ({ url: '/authors', method: 'POST', body }),
+      invalidatesTags: ['Authors'],
+    }),
+    createGenre: builder.mutation<Genre, { name: string; slug: string }>({
+      query: (body) => ({ url: '/genres', method: 'POST', body }),
+      invalidatesTags: ['Genres'],
+    }),
+    createBook: builder.mutation<Book, {
+      title: string;
+      description?: string | null;
+      publicationYear?: number | null;
+      authorIds: string[];
+      genreIds: string[];
+    }>({
+      query: (body) => ({ url: '/books', method: 'POST', body }),
+      invalidatesTags: ['Books'],
+    }),
     getLibrary: builder.query<PageResult<ReadingEntry>, LibraryQuery>({
       query: (params) => ({ url: '/library', params }),
+      providesTags: ['Library'],
+    }),
+    getLibraryEntry: builder.query<ReadingEntry, string>({
+      query: (entryId) => `/library/${entryId}`,
+      providesTags: ['Library'],
+    }),
+    getReadingStats: builder.query<ReadingStats, void>({
+      query: () => '/library/stats',
       providesTags: ['Library'],
     }),
     addBookToLibrary: builder.mutation<ReadingEntry, { bookId: string; status?: ReadingStatus }>({
       query: (body) => ({ url: '/library', method: 'POST', body }),
       invalidatesTags: ['Library'],
     }),
-    updateLibraryEntry: builder.mutation<ReadingEntry, { entryId: string; status: ReadingStatus }>({
-      query: ({ entryId, status }) => ({ url: `/library/${entryId}`, method: 'PUT', body: { status } }),
+    updateLibraryEntry: builder.mutation<ReadingEntry, {
+      entryId: string;
+      status: ReadingStatus;
+      startedAt?: string | null;
+      completedAt?: string | null;
+      rating?: number | null;
+      review?: string | null;
+      currentPage?: number;
+    }>({
+      query: ({ entryId, ...body }) => ({ url: `/library/${entryId}`, method: 'PUT', body }),
       invalidatesTags: ['Library'],
     }),
     removeLibraryEntry: builder.mutation<void, string>({
       query: (entryId) => ({ url: `/library/${entryId}`, method: 'DELETE' }),
       invalidatesTags: ['Library'],
+    }),
+    uploadBookCover: builder.mutation<Book, { bookId: string; file: File }>({
+      query: ({ bookId, file }) => {
+        const body = new FormData();
+        body.append('cover', file);
+        return { url: `/books/${bookId}/cover`, method: 'POST', body };
+      },
+      invalidatesTags: ['Books', 'Library'],
+    }),
+    uploadBookPdf: builder.mutation<Book, { bookId: string; file: File }>({
+      query: ({ bookId, file }) => {
+        const body = new FormData();
+        body.append('file', file);
+        return { url: `/books/${bookId}/pdf`, method: 'POST', body };
+      },
+      invalidatesTags: ['Books', 'Library'],
     }),
   }),
 });
@@ -139,8 +216,16 @@ export const {
   useGetMeQuery,
   useGetBooksQuery,
   useGetGenresQuery,
+  useGetAuthorsQuery,
   useGetLibraryQuery,
+  useGetLibraryEntryQuery,
+  useGetReadingStatsQuery,
   useAddBookToLibraryMutation,
   useUpdateLibraryEntryMutation,
   useRemoveLibraryEntryMutation,
+  useUploadBookCoverMutation,
+  useUploadBookPdfMutation,
+  useCreateAuthorMutation,
+  useCreateGenreMutation,
+  useCreateBookMutation,
 } = api;
