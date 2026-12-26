@@ -62,9 +62,12 @@ export interface PageResult<T> {
   pageSize: number;
 }
 
+export type CatalogSort = 'title_asc' | 'title_desc' | 'year_asc' | 'year_desc';
+
 export interface BookQuery {
   q?: string;
   genreId?: string;
+  sort?: CatalogSort;
   page: number;
   pageSize: number;
 }

@@ -12,6 +12,7 @@ import {
   useCreateAuthorMutation,
   useCreateGenreMutation,
   useCreateBookMutation,
+  type CatalogSort,
 } from '../services/api';
 import { apiErrorMessage } from '../utils/apiError';
 
@@ -22,6 +23,7 @@ export function CatalogPage() {
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [genreId, setGenreId] = useState('');
+  const [sort, setSort] = useState<CatalogSort>('title_asc');
   const [page, setPage] = useState(1);
   const [notice, setNotice] = useState('');
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -37,6 +39,7 @@ export function CatalogPage() {
   const { data, isLoading, isFetching, isError, error } = useGetBooksQuery({
     q: search || undefined,
     genreId: genreId || undefined,
+    sort,
     page,
     pageSize,
   });
@@ -150,13 +153,20 @@ export function CatalogPage() {
       </div>}
     </section>}
 
-    <form className="mt-8 grid gap-3 rounded-xl border border-[#e8e9e3] bg-white/70 p-4 sm:grid-cols-[1fr_220px_auto]" onSubmit={submitSearch}>
+    <form className="mt-8 grid gap-3 rounded-xl border border-[#e8e9e3] bg-white/70 p-4 lg:grid-cols-[1fr_190px_200px_auto]" onSubmit={submitSearch}>
       <label className="sr-only" htmlFor="catalog-search">Поиск по названию или автору</label>
       <input className="min-w-0 rounded-lg border border-[#dfe2d9] bg-[#fbfbf9] px-4 py-3 text-sm outline-none focus:border-[#839474] focus:ring-2 focus:ring-[#839474]/15" id="catalog-search" maxLength={120} onChange={(event) => setSearchInput(event.target.value)} placeholder="Название книги или автор" value={searchInput} />
       <label className="sr-only" htmlFor="genre-filter">Фильтр по жанру</label>
       <select className="rounded-lg border border-[#dfe2d9] bg-[#fbfbf9] px-3 py-3 text-sm text-[#50564c] outline-none focus:border-[#839474]" disabled={genresLoading} id="genre-filter" onChange={(event) => { setGenreId(event.target.value); setPage(1); }} value={genreId}>
         <option value="">Все жанры</option>
         {genres.map((genre) => <option key={genre.id} value={genre.id}>{genre.name}</option>)}
+      </select>
+      <label className="sr-only" htmlFor="catalog-sort">Сортировка книг</label>
+      <select className="rounded-lg border border-[#dfe2d9] bg-[#fbfbf9] px-3 py-3 text-sm text-[#50564c]" id="catalog-sort" onChange={(event) => { setSort(event.target.value as CatalogSort); setPage(1); }} value={sort}>
+        <option value="title_asc">Название: А–Я</option>
+        <option value="title_desc">Название: Я–А</option>
+        <option value="year_desc">Сначала новые</option>
+        <option value="year_asc">Сначала старые</option>
       </select>
       <button className="rounded-lg bg-[#455a3d] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#35472f]" type="submit">Найти</button>
     </form>

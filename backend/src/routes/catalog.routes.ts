@@ -92,6 +92,7 @@ export const catalogRoutes: FastifyPluginAsync = async (app) => {
   }, async (request) => listBooks({
     q: request.query.q,
     genreId: request.query.genreId,
+    sort: request.query.sort,
     page: request.query.page ?? 1,
     pageSize: request.query.pageSize ?? 12,
   }));

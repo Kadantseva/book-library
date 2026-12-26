@@ -198,6 +198,12 @@ export async function listBooks(query: CatalogQuery): Promise<PageResult<Book>> 
   const search = query.q?.trim() ? `%${query.q.trim()}%` : null;
   const genreId = query.genreId ?? null;
   const offset = (query.page - 1) * query.pageSize;
+  const order = {
+    title_asc: sql.fragment`lower(b.title) ASC, b.id`,
+    title_desc: sql.fragment`lower(b.title) DESC, b.id`,
+    year_asc: sql.fragment`b.publication_year ASC NULLS LAST, lower(b.title), b.id`,
+    year_desc: sql.fragment`b.publication_year DESC NULLS LAST, lower(b.title), b.id`,
+  }[query.sort ?? 'title_asc'];
   const filters = sql.fragment`
     (${search}::text IS NULL OR b.title ILIKE ${search} OR EXISTS (
       SELECT 1 FROM book_authors ba JOIN authors a ON a.id = ba.author_id
@@ -211,7 +217,7 @@ export async function listBooks(query: CatalogQuery): Promise<PageResult<Book>> 
   const books = await pool.any(sql.type(bookRowSchema)`
     SELECT b.id, b.title, b.description, b.isbn, b.publication_year, b.cover_url, b.pdf_url
     FROM books b WHERE ${filters}
-    ORDER BY lower(b.title), b.id
+    ORDER BY ${order}
     LIMIT ${query.pageSize} OFFSET ${offset}
   `);
   return {

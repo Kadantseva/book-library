@@ -9,6 +9,7 @@ export const catalogQuerySchema = {
   properties: {
     q: { type: 'string', maxLength: 120 },
     genreId: { type: 'string', format: 'uuid' },
+    sort: { type: 'string', enum: ['title_asc', 'title_desc', 'year_asc', 'year_desc'] },
     page: { type: 'integer', minimum: 1, maximum: 100000 },
     pageSize: { type: 'integer', minimum: 1, maximum: 48 },
   },
