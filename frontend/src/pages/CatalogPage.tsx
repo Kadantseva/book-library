@@ -5,6 +5,7 @@ import { useAppSelector } from '../hooks';
 import {
   useAddBookToLibraryMutation,
   useGetBooksQuery,
+  useLazyGetBooksQuery,
   useGetAuthorsQuery,
   useGetGenresQuery,
   useUploadBookCoverMutation,
@@ -13,6 +14,7 @@ import {
   useCreateGenreMutation,
   useCreateBookMutation,
   type CatalogSort,
+  type Book,
 } from '../services/api';
 import { apiErrorMessage } from '../utils/apiError';
 
@@ -26,6 +28,8 @@ export function CatalogPage() {
   const [sort, setSort] = useState<CatalogSort>('title_asc');
   const [page, setPage] = useState(1);
   const [notice, setNotice] = useState('');
+  const [randomBook, setRandomBook] = useState<Book | null>(null);
+  const [findBooks, randomState] = useLazyGetBooksQuery();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newDescription, setNewDescription] = useState('');
@@ -55,6 +59,24 @@ export function CatalogPage() {
     setPage(1);
     setSearch(searchInput.trim());
     setNotice('');
+    setRandomBook(null);
+  }
+
+  async function pickRandomBook() {
+    if (!data?.total) return;
+    setNotice('');
+    try {
+      const result = await findBooks({
+        q: search || undefined,
+        genreId: genreId || undefined,
+        sort,
+        page: Math.floor(Math.random() * data.total) + 1,
+        pageSize: 1,
+      }).unwrap();
+      setRandomBook(result.items[0] ?? null);
+    } catch (requestError) {
+      setNotice(apiErrorMessage(requestError));
+    }
   }
 
   async function addToLibrary(bookId: string) {
@@ -157,12 +179,12 @@ export function CatalogPage() {
       <label className="sr-only" htmlFor="catalog-search">Поиск по названию или автору</label>
       <input className="min-w-0 rounded-lg border border-[#dfe2d9] bg-[#fbfbf9] px-4 py-3 text-sm outline-none focus:border-[#839474] focus:ring-2 focus:ring-[#839474]/15" id="catalog-search" maxLength={120} onChange={(event) => setSearchInput(event.target.value)} placeholder="Название книги или автор" value={searchInput} />
       <label className="sr-only" htmlFor="genre-filter">Фильтр по жанру</label>
-      <select className="rounded-lg border border-[#dfe2d9] bg-[#fbfbf9] px-3 py-3 text-sm text-[#50564c] outline-none focus:border-[#839474]" disabled={genresLoading} id="genre-filter" onChange={(event) => { setGenreId(event.target.value); setPage(1); }} value={genreId}>
+      <select className="rounded-lg border border-[#dfe2d9] bg-[#fbfbf9] px-3 py-3 text-sm text-[#50564c] outline-none focus:border-[#839474]" disabled={genresLoading} id="genre-filter" onChange={(event) => { setGenreId(event.target.value); setPage(1); setRandomBook(null); }} value={genreId}>
         <option value="">Все жанры</option>
         {genres.map((genre) => <option key={genre.id} value={genre.id}>{genre.name}</option>)}
       </select>
       <label className="sr-only" htmlFor="catalog-sort">Сортировка книг</label>
-      <select className="rounded-lg border border-[#dfe2d9] bg-[#fbfbf9] px-3 py-3 text-sm text-[#50564c]" id="catalog-sort" onChange={(event) => { setSort(event.target.value as CatalogSort); setPage(1); }} value={sort}>
+      <select className="rounded-lg border border-[#dfe2d9] bg-[#fbfbf9] px-3 py-3 text-sm text-[#50564c]" id="catalog-sort" onChange={(event) => { setSort(event.target.value as CatalogSort); setPage(1); setRandomBook(null); }} value={sort}>
         <option value="title_asc">Название: А–Я</option>
         <option value="title_desc">Название: Я–А</option>
         <option value="year_desc">Сначала новые</option>
@@ -170,6 +192,15 @@ export function CatalogPage() {
       </select>
       <button className="rounded-lg bg-[#455a3d] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#35472f]" type="submit">Найти</button>
     </form>
+
+    <button className="mt-4 rounded-lg border border-[#dfe2d9] px-4 py-2 text-sm font-semibold text-[#536849] hover:bg-white disabled:opacity-50" disabled={!data?.total || isFetching || randomState.isFetching} onClick={() => void pickRandomBook()} type="button">{randomState.isFetching ? 'Выбираем…' : 'Случайная книга'}</button>
+    {randomBook && <section className="mt-4 flex flex-wrap items-start gap-4 rounded-xl border border-[#dfe2d9] bg-white/80 p-4" aria-label="Случайная книга" aria-live="polite">
+      {randomBook.coverUrl && <img alt={`Обложка книги «${randomBook.title}»`} className="h-28 w-20 rounded-md object-cover" src={randomBook.coverUrl} />}
+      <div className="min-w-0 flex-1"><p className="text-[10px] font-bold tracking-wide text-[#77836d]">СЛУЧАЙНЫЙ ВЫБОР</p><h2 className="mt-1 font-display text-2xl">{randomBook.title}</h2><p className="text-sm text-[#777b72]">{randomBook.authors.map((author) => author.name).join(', ') || 'Автор не указан'}</p>{randomBook.description && <p className="mt-2 text-sm text-[#50564c]">{randomBook.description}</p>}
+        {isLoggedIn && <button className="mt-2 text-sm font-semibold text-[#536849] hover:underline" disabled={addBookState.isLoading} onClick={() => void addToLibrary(randomBook.id)} type="button">＋ В мою библиотеку</button>}
+      </div>
+      <button aria-label="Закрыть рекомендацию" className="text-sm text-[#777b72] hover:underline" onClick={() => setRandomBook(null)} type="button">Закрыть</button>
+    </section>}
 
     {notice && <p className={`mt-4 rounded-lg px-4 py-3 text-sm ${notice.includes('добавлена') || notice.includes('Обложка') || notice.includes('создан') || notice.includes('загружен') ? 'bg-[#edf2e8] text-[#465d3d]' : 'bg-red-50 text-red-700'}`} role="status">{notice}</p>}
     {isLoading && <p className="py-16 text-center text-sm text-[#777b72]" role="status">Загружаем каталог…</p>}
